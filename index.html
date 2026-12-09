@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inertia Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one lab bench card (readouts, track, controls) with the explanation and mode switch under it */
+:root{
+  --bg:#eef2f6; --card:#ffffff; --ink:#1c2733; --muted:#5b6876; --line:#cfd8e2;
+  --ball:#1f7ae0; --ball-dark:#1559a8; --weight:#d9483b; --support:#2e9e5b; --push:#e08a00;
+  --track:#c4cfda; --trail:#1f7ae0;
+  --display:"Lexend",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111820; --card:#1a232d; --ink:#e6edf4; --muted:#9aa8b6; --line:#2e3b48;
+  --ball:#4c9bf5; --ball-dark:#2c70c4; --weight:#f0705f; --support:#4cc483; --push:#f5a623;
+  --track:#3a4856; --trail:#4c9bf5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111820; --card:#1a232d; --ink:#e6edf4; --muted:#9aa8b6; --line:#2e3b48;
+  --ball:#4c9bf5; --ball-dark:#2c70c4; --weight:#f0705f; --support:#4cc483; --push:#f5a623;
+  --track:#3a4856; --trail:#4c9bf5; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 var(--display);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+main{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:clamp(24px,4vw,36px);margin:0;text-wrap:balance}
+.sub{margin:0;color:var(--muted)}
+.bench{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.readout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.readout div{display:grid;gap:2px}
+.readout .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.readout .v{font:500 clamp(16px,2.4vw,22px) var(--mono);font-variant-numeric:tabular-nums}
+.readout .v.hot{color:var(--push)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--display)}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 16px 16px}
+button{font:600 16px var(--display);border:1px solid var(--line);border-radius:999px;padding:10px 22px;background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ball)}
+button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+button.primary{background:var(--ball);border-color:var(--ball);color:#fff}
+button.pushbtn{border-color:var(--push);color:var(--push)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);padding:0 6px}
+.lower{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:14px}
+#explain{font-size:clamp(17px,2.3vw,22px);min-height:3em;margin:0}
+.tabs{display:flex;background:var(--bg);border-radius:999px;padding:4px;gap:4px}
+.tabs button{flex:1;border:0;background:transparent}
+.tabs button.active{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+small{color:var(--muted);font-size:14px}
+.think{margin:0}
+@media (max-width:560px){.readout{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<main>
+  <h1>Newton’s First Law: Inertia</h1>
+  <p class="sub">An object keeps doing what it is doing unless a net force acts on it.</p>
+
+  <section class="bench" aria-label="Simulation">
+    <div class="readout">
+      <div><span class="k">Net force</span><span class="v" id="net">0 N</span></div>
+      <div><span class="k">Speed</span><span class="v" id="speed">0.0 m/s</span></div>
+      <div><span class="k">Distance</span><span class="v" id="dist">0.0 m</span></div>
+      <div><span class="k">Time</span><span class="v" id="time">0.0 s</span></div>
+    </div>
+    <svg id="scene" viewBox="0 100 1000 305" role="img" aria-label="A ball on a straight track with a metre scale and force arrows">
+      <defs>
+        <marker id="hW" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--weight)"/></marker>
+        <marker id="hS" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--support)"/></marker>
+        <marker id="hP" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--push)"/></marker>
+      </defs>
+      <line x1="0" y1="290" x2="1000" y2="290" stroke="var(--track)" stroke-width="6"/>
+      <g id="ticks"></g>
+      <g id="trail"></g>
+      <g id="arrows">
+        <line id="arrS" x1="0" y1="0" x2="0" y2="0" stroke="var(--support)" stroke-width="8" marker-end="url(#hS)"/>
+        <text id="lblS" fill="var(--support)" font-size="20" font-weight="600">Support 5 N</text>
+        <line id="arrP" x1="0" y1="0" x2="0" y2="0" stroke="var(--push)" stroke-width="10" marker-end="url(#hP)"/>
+        <text id="lblP" fill="var(--push)" font-size="20" font-weight="600" text-anchor="end">Push 10 N</text>
+      </g>
+      <g id="ball">
+        <circle r="40" fill="var(--ball)"/>
+        <g id="spin"><line x1="-40" y1="0" x2="40" y2="0" stroke="var(--ball-dark)" stroke-width="6"/><line x1="0" y1="-40" x2="0" y2="40" stroke="var(--ball-dark)" stroke-width="6"/></g>
+      </g>
+      <g>
+        <line id="arrW" x1="0" y1="0" x2="0" y2="0" stroke="var(--weight)" stroke-width="8" marker-end="url(#hW)"/>
+        <text id="lblW" fill="var(--weight)" font-size="20" font-weight="600" text-anchor="end">Weight 5 N</text>
+      </g>
+    </svg>
+    <div class="controls">
+      <button id="play" class="primary">Start</button>
+      <button id="push" class="pushbtn">Push the ball →</button>
+      <button id="reset">Reset</button>
+      <label class="toggle"><input type="checkbox" id="showForces" checked> Show forces</label>
+      <label class="toggle"><input type="checkbox" id="showTrail" checked> Mark every second</label>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="tabs" role="group" aria-label="Starting state">
+      <button id="rest" class="active" aria-pressed="true">Object at rest</button>
+      <button id="motion" aria-pressed="false">Object in motion</button>
+    </div>
+    <p id="explain" aria-live="polite"></p>
+    <div class="legend">
+      <span style="--c:var(--weight)">Weight (gravity pulls down)</span>
+      <span style="--c:var(--support)">Support (the ground pushes up)</span>
+      <span style="--c:var(--push)">Push (an unbalanced force)</span>
+    </div>
+    <small>Ideal model: no friction and no air resistance. Weight and support are equal and opposite, so they cancel. The scale scrolls to follow the ball.</small>
+  </section>
+
+  <p class="think"><strong>Think and discuss:</strong> Watch the blue marks left every second. What do the equal gaps tell you about the speed? What has to happen for the ball to start, speed up, or change direction?</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const PX=100, X0=120, BALL_Y=250, R=40;      // 100 px per metre, track starts at x=120
+const MASS=2, PUSH_F=10, PUSH_T=0.2;          // 10 N for 0.2 s on 2 kg -> +1 m/s
+let mode='rest', running=false, t=0, x=0, v=0, pushLeft=0, last=null, marks=[];
+
+function set(el,attrs){for(const k in attrs)el.setAttribute(k,attrs[k]);return el}
+function mk(tag,attrs){return set(document.createElementNS(NS,tag),attrs)}
+
+function camera(){return Math.max(0,x-5.5)}      // keep the ball in view once it passes 5.5 m
+function sx(m){return X0+(m-camera())*PX}
+
+function drawTicks(){
+  const g=$('ticks');g.replaceChildren();
+  const c=camera();
+  for(let m=Math.floor(c-1);m<=Math.ceil(c+9);m++){
+    if(m<0)continue;
+    const px=sx(m); if(px<-40||px>1040)continue;
+    g.append(mk('line',{x1:px,x2:px,y1:280,y2:302,stroke:'var(--track)','stroke-width':4,'stroke-linecap':'round'}));
+    const tx=mk('text',{x:px,y:385,'text-anchor':'middle',fill:'var(--muted)','font-size':20});
+    tx.textContent=m+' m'; g.append(tx);
+  }
+}
+function drawTrail(){
+  const g=$('trail');g.replaceChildren();
+  if(!$('showTrail').checked)return;
+  marks.forEach((m,i)=>{
+    const px=sx(m); if(px<-20||px>1020)return;
+    g.append(mk('circle',{cx:px,cy:BALL_Y,r:7,fill:'var(--trail)',opacity:.35}));
+    const tx=mk('text',{x:px,y:BALL_Y-62,'text-anchor':'middle',fill:'var(--muted)','font-size':16});
+    tx.textContent=(i+1)+' s'; g.append(tx);
+  });
+}
+function drawForces(){
+  const on=$('showForces').checked, bx=sx(x);
+  $('arrows').style.display=on?'':'none';
+  $('arrW').parentNode.style.display=on?'':'none';
+  set($('arrS'),{x1:bx,y1:BALL_Y-R,x2:bx,y2:BALL_Y-R-80});
+  set($('lblS'),{x:bx+14,y:BALL_Y-R-62});
+  set($('arrW'),{x1:bx,y1:BALL_Y+R-10,x2:bx,y2:BALL_Y+R+80});
+  set($('lblW'),{x:bx-16,y:BALL_Y+R+48});
+  const pushing=pushLeft>0;
+  $('arrP').style.display=$('lblP').style.display=pushing?'':'none';
+  set($('arrP'),{x1:bx-R-110,y1:BALL_Y,x2:bx-R-14,y2:BALL_Y});
+  set($('lblP'),{x:bx-R-20,y:BALL_Y-22});
+}
+function explain(){
+  if(pushLeft>0) return 'An unbalanced force is acting! The push makes the net force bigger than zero, so the ball speeds up.';
+  if(v===0) return running
+    ? 'The forces are balanced (net force = 0 N), so the ball stays at rest. Time passes, but nothing changes. Try pushing it.'
+    : 'The ball is at rest. Weight and support cancel out, so the net force is 0 N. Press Start.';
+  if(!running) return 'Paused. When you press Start again, the ball will carry on at '+v.toFixed(1)+' m/s.';
+  return 'The net force is 0 N, so the ball keeps moving at the same speed ('+v.toFixed(1)+' m/s) in the same direction. It will never stop on its own.';
+}
+function draw(){
+  const bx=sx(x);
+  set($('ball'),{transform:`translate(${bx} ${BALL_Y})`});
+  $('spin').setAttribute('transform',`rotate(${(x*PX/R)*180/Math.PI})`);
+  drawTicks(); drawTrail(); drawForces();
+  const net=pushLeft>0?PUSH_F:0;
+  $('net').textContent=net+' N'; $('net').classList.toggle('hot',net>0);
+  $('speed').textContent=v.toFixed(1)+' m/s';
+  $('dist').textContent=x.toFixed(1)+' m';
+  $('time').textContent=t.toFixed(1)+' s';
+  $('play').textContent=running?'Pause':(t>0?'Resume':'Start');
+  const msg=explain(); if($('explain').textContent!==msg)$('explain').textContent=msg;
+}
+function resetState(){
+  running=false;t=0;x=0;last=null;pushLeft=0;marks=[];
+  v=mode==='motion'?1:0;
+}
+function choose(m){
+  mode=m;
+  for(const k of ['rest','motion']){$(k).classList.toggle('active',k===m);$(k).setAttribute('aria-pressed',k===m)}
+  resetState();draw();
+}
+$('rest').onclick=()=>choose('rest');
+$('motion').onclick=()=>choose('motion');
+$('play').onclick=()=>{running=!running;last=null;draw()};
+$('reset').onclick=()=>{resetState();draw()};
+$('push').onclick=()=>{pushLeft=PUSH_T;if(!running){running=true;last=null}draw()};
+$('showForces').onchange=draw;$('showTrail').onchange=draw;
+
+function step(dt){
+  // short push: a = F/m while the push lasts
+  if(pushLeft>0){const d=Math.min(dt,pushLeft);v+=PUSH_F/MASS*d;pushLeft-=d;if(pushLeft<1e-9)pushLeft=0}
+  x+=v*dt;
+  const before=Math.floor(t+1e-9);t+=dt;
+  if(Math.floor(t+1e-9)>before)marks.push(x);
+}
+function frame(now){
+  if(running&&last!==null){
+    let dt=Math.min((now-last)/1000,.1);
+    while(dt>0){const s=Math.min(dt,1/120);step(s);dt-=s}
+    draw();
+  }
+  last=now;requestAnimationFrame(frame);
+}
+choose('rest');requestAnimationFrame(frame);
+</script>
+</body>
+</html>
